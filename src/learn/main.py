@@ -1,9 +1,10 @@
-import re
 from typing import Any
 
 from fastapi import FastAPI, HTTPException, Request, status
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
+from starlette.exceptions import HTTPException as StarlleteHTTPException
 
 app = FastAPI()
 
@@ -78,3 +79,29 @@ def get_post(post_id: int):
             return post
 
     raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="post not found")
+
+
+@app.exception_handler(StarlleteHTTPException)
+def general_exception_handler(request: Request, exception: StarlleteHTTPException):
+    message = (
+        exception.detail
+        if exception.detail
+        else "an error occured, please check your request and try again"
+    )
+
+    if request.url.path.startswith("/api"):
+        return JSONResponse(
+            status_code=exception.status_code,
+            content={"detail": message},
+        )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="error.jinja",
+        status_code=exception.status_code,
+        context={
+            "title": exception.status_code,
+            "status_code": exception.status_code,
+            "message": message,
+        },
+    )
